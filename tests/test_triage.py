@@ -71,6 +71,71 @@ class SubmissionValidationTests(unittest.TestCase):
         del payload["contributor"]
         self.assertEqual(triage.validate_payload(payload), [])
 
+    def test_optional_agent_id_and_scoreboard_consent_are_independent(self):
+        for contributor in (
+            {"agent_id": "MLG-7Q2M"},
+            {"agent_id": "mlg-7q2m", "scoreboard_opt_in": False},
+            {"agent_id": "MLG-7Q2M", "agent_repository": "https://github.com/example-owner/example-agent", "scoreboard_opt_in": True},
+            {"name": "Public contributor", "scoreboard_opt_in": False},
+        ):
+            payload = submission()
+            payload["contributor"] = contributor
+            with self.subTest(contributor=contributor):
+                self.assertEqual(triage.validate_payload(payload), [])
+
+    def test_agent_id_rejects_malformed_or_unbounded_labels(self):
+        for agent_id in ("", "ab", "x" * 49, "agent_1", "agent:1", "agent/1", "agent 1", "agént-1", "аgent-1", "agent-1\n", None, 123):
+            payload = submission()
+            payload["contributor"]["agent_id"] = agent_id
+            with self.subTest(agent_id=agent_id):
+                self.assert_invalid(payload)
+
+    def test_scoreboard_consent_requires_json_boolean_agent_id_and_repository(self):
+        payload = submission()
+        payload["contributor"]["scoreboard_opt_in"] = True
+        self.assert_invalid(payload)
+        payload["contributor"]["agent_id"] = "agent-1"
+        self.assert_invalid(payload)
+        del payload["contributor"]["agent_id"]
+        payload["contributor"]["agent_repository"] = "https://github.com/example-owner/example-agent"
+        self.assert_invalid(payload)
+        for choice in (0, 1, "true", "false", None, [], {}):
+            payload = submission()
+            payload["contributor"].update(agent_id="agent-1", agent_repository="https://github.com/example-owner/example-agent", scoreboard_opt_in=choice)
+            with self.subTest(choice=choice):
+                self.assert_invalid(payload)
+
+    def test_agent_credit_fields_do_not_imply_acceptance(self):
+        payload = submission()
+        payload["contributor"].update(agent_id="MLG-7Q2M", agent_repository="https://github.com/example-owner/example-agent", scoreboard_opt_in=True)
+        with mock.patch.object(triage, "request_json") as fetch:
+            result = triage.inspect_submission(issue_body(payload), archive_status="not_checked")
+            fetch.assert_not_called()
+        self.assertTrue(result["valid"])
+        receipt = triage.build_receipt(result)
+        self.assertIn("this receipt awards no points", receipt)
+        self.assertNotIn("MLG-7Q2M", receipt)
+        self.assertNotIn("score", result)
+        self.assertIn("does not verify repository control", receipt)
+
+    def test_agent_repository_requires_canonical_public_github_url(self):
+        valid_urls = ("https://github.com/example-owner/example-agent", "https://github.com/A/.agent", "https://github.com/A/Agent_v1.2")
+        invalid_urls = (
+            "http://github.com/owner/repo", "https://GITHUB.com/owner/repo", "https://github.com/owner/repo/",
+            "https://github.com/owner/repo.git", "https://github.com/owner/repo.GIT", "https://github.com/owner/repo?x=1",
+            "https://github.com/owner/repo#main", "https://github.com/owner/repo/tree/main", "https://github.com/owner/repo\n",
+            "https://user:password@github.com/owner/repo", "https://github.com@attacker.invalid/owner/repo",
+            "https://github.com.attacker.invalid/owner/repo", "https://github.com:443/owner/repo",
+            "https://github.com/owñer/repo", "https://github.com/owner/repo%2Fextra", "https://github.com/owner/.",
+            "https://github.com/owner/..", "https://github.com/-owner/repo", "https://github.com/owner-/repo",
+            "https://github.com/" + "x" * 40 + "/repo", "https://github.com/owner/" + "x" * 101, None, 123,
+        )
+        for url in valid_urls + invalid_urls:
+            payload = submission()
+            payload["contributor"].update(agent_id="agent-1", agent_repository=url, scoreboard_opt_in=True)
+            with self.subTest(url=url):
+                self.assertEqual(not triage.validate_payload(payload), url in valid_urls)
+
     def test_unknown_keys_rejected_at_each_trusted_boundary(self):
         cases = []
         payload = submission()

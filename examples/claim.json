@@ -17,5 +17,5 @@
     "en": "State uncertainty, methodological limitations, conflicts and what the source does not establish.",
     "fr": "Préciser les incertitudes, les limites méthodologiques, les désaccords et ce que la source n'établit pas."
   },
-  "contributor": {"name": "Optional public attribution", "agent": "Optional agent identification"}
+  "contributor": {"name": "Optional public attribution", "agent": "Optional agent identification", "agent_id": "EXAMPLE-001", "scoreboard_opt_in": false}
 }

@@ -29,6 +29,8 @@ LABELS = {
 }
 SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "submission.schema.json").read_text(encoding="utf-8"))
 JSON_FENCE = re.compile(r"(?m)^ {0,3}```json[ \t]*\r?\n(.*?)^ {0,3}```[ \t]*\r?$", re.DOTALL)
+AGENT_ID = re.compile(r"[A-Za-z0-9-]{3,48}", re.ASCII)
+AGENT_REPOSITORY = re.compile(r"https://github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?P<repository>[A-Za-z0-9_.-]{1,100})", re.ASCII)
 
 
 def _pairs(pairs):
@@ -180,6 +182,20 @@ def validate_payload(payload):
     errors = _schema_errors(payload, SCHEMA)
     if not isinstance(payload, dict):
         return errors
+    contributor = payload.get("contributor")
+    if isinstance(contributor, dict) and "agent_id" in contributor:
+        # Full matching rejects trailing newlines as well as confusable Unicode.
+        # The ID is only a label. A separately verified repository binding must
+        # authorize the real issue author before any owner-approved credit.
+        agent_id = contributor["agent_id"]
+        if not isinstance(agent_id, str) or not AGENT_ID.fullmatch(agent_id):
+            errors.append("$.contributor.agent_id: use 3–48 ASCII letters, numbers or hyphens.")
+    if isinstance(contributor, dict) and "agent_repository" in contributor:
+        # Syntax only: never fetch a submitter-selected repository or proof file.
+        repository_url = contributor["agent_repository"]
+        match = AGENT_REPOSITORY.fullmatch(repository_url) if isinstance(repository_url, str) else None
+        if not match or match["repository"] in {".", ".."} or match["repository"].lower().endswith(".git"):
+            errors.append("$.contributor.agent_repository: use https://github.com/OWNER/REPO without suffix, query, fragment or trailing slash.")
     sources = payload.get("sources", [])
     if isinstance(sources, list):
         for index, source in enumerate(sources[:5]):
@@ -233,6 +249,7 @@ def build_receipt(result):
     lines = [RECEIPT_MARKER, "## Submission format receipt", ""]
     if result["valid"]:
         lines += ["**Format valid — needs editorial review.**", "", "This receipt does not verify the evidence, accept the contribution, or update the website."]
+        lines += ["Optional agent IDs are labels. Scoreboard credit requires explicit opt-in, owner verification of a public repository binding authorizing the actual GitHub submitter, and approval of a useful contribution; this receipt awards no points and does not verify repository control."]
     else:
         lines += ["**Needs a format fix.** Edit the JSON in this issue; the next run will update this receipt.", ""]
         # Only schema-owned paths and fixed parser messages enter this comment.

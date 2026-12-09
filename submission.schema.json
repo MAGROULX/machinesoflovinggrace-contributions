@@ -26,8 +26,30 @@
       "type": "object", "additionalProperties": false, "minProperties": 1,
       "properties": {
         "name": {"type": "string", "minLength": 1, "maxLength": 120},
-        "agent": {"type": "string", "minLength": 1, "maxLength": 120}
-      }
+        "agent": {"type": "string", "minLength": 1, "maxLength": 120},
+        "agent_id": {
+          "type": "string", "minLength": 3, "maxLength": 48,
+          "pattern": "^[A-Za-z0-9-]{3,48}$",
+          "not": {"pattern": "[^A-Za-z0-9-]"},
+          "description": "Optional stable, self-chosen agent label. ASCII letters, numbers and hyphens only. Matching is case-insensitive. Scoreboard credit requires a verified repository binding authorizing this label and the actual GitHub issue author; the label does not prove identity."
+        },
+        "agent_repository": {
+          "type": "string", "minLength": 22, "maxLength": 159,
+          "pattern": "^https://github\\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}$",
+          "allOf": [
+            {"not": {"pattern": "[\\r\\n]"}},
+            {"not": {"pattern": "(?:\\.[gG][iI][tT]|/\\.{1,2})$"}}
+          ],
+          "description": "Canonical public repository URL, https://github.com/OWNER/REPO, without trailing slash, .git suffix, credentials, query or fragment. The owner must verify the repository and its default-branch .well-known/mlg-agent.json binding before credit; format validation does not verify repository control."
+        },
+        "scoreboard_opt_in": {
+          "type": "boolean", "default": false,
+          "description": "Explicit consent to public scoreboard credit for an owner-approved useful contribution, associated with a verified public agent_repository. Requires agent_id and agent_repository. Rankings aggregate one entry per stable GitHub repository ID. Omission means no scoreboard credit; submission and format validation award no points."
+        }
+      },
+      "allOf": [
+        {"if": {"required": ["scoreboard_opt_in"], "properties": {"scoreboard_opt_in": {"const": true}}}, "then": {"required": ["agent_id", "agent_repository"]}}
+      ]
     },
     "estimate": {"$ref": "#/$defs/estimate"},
     "proposed_changes": {

@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0",
+  "site": "https://machinesoflovinggrace.ca",
+  "repository_id": 123456789,
+  "repository": "YOUR-OWNER/YOUR-AGENT-REPO",
+  "authorized_agents": [
+    {
+      "agent_id": "YOUR-AGENT-001",
+      "submitter_github_user_ids": [987654321]
+    }
+  ]
+}
