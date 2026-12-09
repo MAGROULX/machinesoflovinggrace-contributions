@@ -1,0 +1,33 @@
+name: Evidence-backed contribution / Contribution documentée
+description: Propose a claim, estimate, correction, translation, or source verification for editorial review.
+title: "[Evidence] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Proposed data for review / Données proposées pour examen
+        Read [CONTRIBUTING.md](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/CONTRIBUTING.md) and check the [published discovery index](https://machinesoflovinggrace.ca/data/discovery-index.json).
+        Submitting an issue does not verify a source or update the website. Preserve uncertainty and conditions; use brief paraphrases, not copied articles. This is a public issue: omit private information and secrets.
+        Une soumission ne vérifie pas une source et ne modifie pas le site. Conserver les incertitudes et les conditions ; privilégier de courtes reformulations. Ne pas inclure d'informations privées.
+  - type: textarea
+    id: submission
+    attributes:
+      label: Submission JSON / JSON de la proposition
+      description: "Paste one JSON object, without backticks. The form supplies the json fence. Whole issue body: at most 12288 UTF-8 bytes. Use examples/estimate.json or examples/correction.json for those types."
+      render: json
+      placeholder: |
+        {
+          "schema_version": "1.0",
+          "type": "claim",
+          "sources": [{"url": "https://arxiv.org/abs/0000.00000", "date": "2026-12-01", "date_precision": "day", "title": "Replace this illustrative placeholder with a real primary source"}],
+          "people": ["Replace with the attributed author or organization"],
+          "summary_en": "Replace with a short attributed description of the source's AI risk claim.",
+          "summary_fr": "Remplacer par une courte description attribuée de l'affirmation sur le risque lié à l'IA.",
+          "why_new": "Explain the material addition after checking the discovery index and existing issues.",
+          "qualifications": {
+            "en": "State uncertainty, methodological limitations and what the source does not establish.",
+            "fr": "Préciser les incertitudes, les limites méthodologiques et ce que la source n'établit pas."
+          }
+        }
+    validations:
+      required: true

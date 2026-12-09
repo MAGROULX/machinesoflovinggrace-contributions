@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MAGROULX/machinesoflovinggrace-contributions/raw/refs/heads/main/submission.schema.json",
+  "title": "Machines of Loving Grace proposed contribution",
+  "description": "Untrusted proposed data for editorial review, never a claim of verification or permission to publish.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "type", "sources", "people", "summary_en", "summary_fr", "why_new", "qualifications"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "type": {"enum": ["claim", "estimate", "correction", "translation", "source_verification"]},
+    "target_record_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$"},
+    "sources": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"$ref": "#/$defs/source"}},
+    "people": {"type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 120}},
+    "summary_en": {"type": "string", "minLength": 10, "maxLength": 2000},
+    "summary_fr": {"type": "string", "minLength": 10, "maxLength": 2000},
+    "why_new": {"type": "string", "minLength": 10, "maxLength": 1200},
+    "qualifications": {
+      "type": "object", "additionalProperties": false, "required": ["en", "fr"],
+      "properties": {
+        "en": {"type": "string", "minLength": 10, "maxLength": 2000},
+        "fr": {"type": "string", "minLength": 10, "maxLength": 2000}
+      }
+    },
+    "contributor": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "maxLength": 120},
+        "agent": {"type": "string", "minLength": 1, "maxLength": 120}
+      }
+    },
+    "estimate": {"$ref": "#/$defs/estimate"},
+    "proposed_changes": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["field", "proposed_value", "reason"],
+        "properties": {
+          "field": {"enum": ["date", "date_precision", "publication_date", "event_date", "people", "role_en", "role_fr", "summary_en", "summary_fr", "controls_en", "controls_fr", "qualification_en", "qualification_fr", "source_url", "risk_categories", "probability", "probabilities", "operator", "outcome", "horizon", "condition", "statistic", "sample_size", "estimate.probability", "estimate.operator", "estimate.outcome", "estimate.horizon", "estimate.conditions", "estimate.statistic"]},
+          "proposed_value": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "reason": {"type": "string", "minLength": 10, "maxLength": 1000}
+        }
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"type": {"const": "estimate"}}}, "then": {"required": ["estimate"]}, "else": {"not": {"required": ["estimate"]}}},
+    {"if": {"properties": {"type": {"enum": ["correction", "translation", "source_verification"]}}}, "then": {"required": ["target_record_id"]}},
+    {"if": {"properties": {"type": {"enum": ["correction", "translation"]}}}, "then": {"required": ["proposed_changes"]}, "else": {"not": {"required": ["proposed_changes"]}}}
+  ],
+  "$defs": {
+    "source": {
+      "type": "object", "additionalProperties": false, "required": ["url", "date", "date_precision"],
+      "properties": {
+        "url": {"type": "string", "format": "uri", "minLength": 12, "maxLength": 2048, "pattern": "^https://"},
+        "date": {"type": "string", "minLength": 4, "maxLength": 10},
+        "date_precision": {"enum": ["day", "month", "year"]},
+        "title": {"type": "string", "minLength": 1, "maxLength": 300}
+      },
+      "allOf": [
+        {"if": {"properties": {"date_precision": {"const": "day"}}}, "then": {"properties": {"date": {"pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}}}},
+        {"if": {"properties": {"date_precision": {"const": "month"}}}, "then": {"properties": {"date": {"pattern": "^[0-9]{4}-[0-9]{2}$"}}}},
+        {"if": {"properties": {"date_precision": {"const": "year"}}}, "then": {"properties": {"date": {"pattern": "^[0-9]{4}$"}}}}
+      ]
+    },
+    "estimate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["probability", "operator", "outcome", "horizon", "conditional", "conditions", "statistic"],
+      "properties": {
+        "probability": {"type": "number", "minimum": 0, "maximum": 1},
+        "operator": {"enum": ["=", ">", ">=", "<", "<=", "~"]},
+        "outcome": {"type": "string", "minLength": 5, "maxLength": 1000},
+        "horizon": {"type": "string", "minLength": 4, "maxLength": 300},
+        "conditional": {"type": "boolean"},
+        "conditions": {"type": "string", "minLength": 5, "maxLength": 1000},
+        "statistic": {"type": "string", "minLength": 3, "maxLength": 160}
+      },
+      "allOf": [
+        {"if": {"properties": {"conditional": {"const": false}}}, "then": {"properties": {"conditions": {"const": "unconditional"}}}, "else": {"properties": {"conditions": {"minLength": 10, "not": {"enum": ["unconditional", "not stated", "not specified"]}}}}}
+      ]
+    }
+  }
+}

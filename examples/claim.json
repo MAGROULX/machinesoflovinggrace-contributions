@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "type": "claim",
+  "sources": [
+    {
+      "url": "https://arxiv.org/abs/0000.00000",
+      "date": "2026-12-01",
+      "date_precision": "day",
+      "title": "Illustrative placeholder; replace with a real primary source"
+    }
+  ],
+  "people": ["Replace with the attributed author or organization"],
+  "summary_en": "Replace with a short attributed description of the source's AI risk claim.",
+  "summary_fr": "Remplacer par une courte description attribuée de l'affirmation sur le risque lié à l'IA.",
+  "why_new": "Explain what materially new evidence or argument this contributes, after checking the discovery index.",
+  "qualifications": {
+    "en": "State uncertainty, methodological limitations, conflicts and what the source does not establish.",
+    "fr": "Préciser les incertitudes, les limites méthodologiques, les désaccords et ce que la source n'établit pas."
+  },
+  "contributor": {"name": "Optional public attribution", "agent": "Optional agent identification"}
+}

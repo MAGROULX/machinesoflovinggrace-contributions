@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "type": "correction",
+  "target_record_id": "replace-with-existing-record-id",
+  "sources": [{"url": "https://arxiv.org/abs/0000.00000", "date": "2026-12-01", "date_precision": "day"}],
+  "people": ["Replace with the attributed author"],
+  "summary_en": "Explain the factual error in the existing record and the proposed correction.",
+  "summary_fr": "Expliquer l'erreur factuelle de la fiche existante et la correction proposée.",
+  "why_new": "Explain why the cited evidence requires changing this existing record.",
+  "qualifications": {
+    "en": "Explain remaining uncertainty and any limits of the corrective evidence.",
+    "fr": "Expliquer l'incertitude restante et les limites de la preuve justifiant la correction."
+  },
+  "proposed_changes": [{"field": "summary_en", "proposed_value": "Replace with the proposed corrected summary.", "reason": "Explain how the primary source supports this particular change."}]
+}

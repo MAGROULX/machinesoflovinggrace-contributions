@@ -1,0 +1,38 @@
+name: Validate contribution format
+
+on:
+  issues:
+    types: [opened, edited]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Existing issue number to recheck"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: intake-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  triage:
+    if: github.repository == 'MAGROULX/machinesoflovinggrace-contributions'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out trusted default-branch code
+        # Official actions/checkout v6 commit, verified before initial publication.
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: main
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Validate and update this issue's receipt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/triage.py --github-event --archive

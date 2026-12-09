@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "type": "estimate",
+  "sources": [
+    {
+      "url": "https://arxiv.org/abs/0000.00000",
+      "date": "2026-12",
+      "date_precision": "month",
+      "title": "Illustrative placeholder; not an actual estimate or source"
+    }
+  ],
+  "people": ["Replace with the estimator's name"],
+  "summary_en": "Illustration only: attribute the exact outcome, time horizon and conditions of the reported estimate.",
+  "summary_fr": "Exemple seulement : attribuer précisément l'issue, l'horizon et les conditions de l'estimation rapportée.",
+  "why_new": "Explain whether this is a new estimate, a revised estimate or newly available supporting evidence.",
+  "qualifications": {
+    "en": "Illustrative probability only, not evidence. Preserve the source's uncertainty and do not equate different outcomes.",
+    "fr": "Probabilité illustrative seulement, sans valeur probante. Conserver l'incertitude et distinguer les différentes issues."
+  },
+  "estimate": {
+    "probability": 0.1,
+    "operator": ">=",
+    "outcome": "Replace with the source's precisely defined outcome",
+    "horizon": "not stated",
+    "conditional": true,
+    "conditions": "Replace with the source's exact substantive condition",
+    "statistic": "subjective_personal"
+  }
+}
