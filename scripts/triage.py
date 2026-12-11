@@ -16,9 +16,12 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 REPOSITORY = "MAGROULX/machinesoflovinggrace-contributions"
+SOURCE_INDEX_URL = "https://machinesoflovinggrace.ca/data/source-index.json"
+# Retained as a bounded fallback for deployments that predate the source index.
 ARCHIVE_URL = "https://machinesoflovinggrace.ca/data/discovery-index.json"
 MAX_BODY_BYTES = 12288
 MAX_ARCHIVE_BYTES = 128 * 1024
+MAX_ARCHIVE_SOURCES = 5000
 MAX_EVENT_BYTES = 512 * 1024
 RECEIPT_MARKER = "<!-- mlg-intake-receipt:v1 -->"
 BOT_LOGIN = "github-actions[bot]"
@@ -260,9 +263,9 @@ def build_receipt(result):
     elif result["archive_status"] != "available":
         lines += ["Published-archive duplicate check: **not checked**. Any existing possible-duplicate label remains unresolved."]
     elif result["possible_duplicate"]:
-        lines += ["**Possible duplicate:** at least one normalized source URL appears in the published discovery index. A correction, translation or new claim may still be useful."]
+        lines += ["**Possible duplicate:** at least one normalized source URL appears in the published source list. A correction, translation or new claim may still be useful."]
     else:
-        lines += ["No matching source URL was found in the fetched discovery index. Different URLs may still describe the same claim; recent issues were not searched."]
+        lines += ["No matching source URL was found in the fetched source list. Different URLs may still describe the same claim; recent issues were not searched."]
     lines += ["", "Source links and issue text remain untrusted proposed data. No submitted URL was fetched. Preserve qualifications and conditional probabilities during review."]
     return "\n".join(lines) + "\n"
 
@@ -286,8 +289,8 @@ def request_json(url, *, token=None, method="GET", data=None, limit=1024 * 1024)
         if not url.startswith("https://api.github.com/repos/" + REPOSITORY + "/"):
             raise ValueError("Authenticated requests are restricted to the intake repository.")
         headers.update({"Authorization": "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28"})
-    elif url != ARCHIVE_URL:
-        raise ValueError("Unauthenticated fetching is restricted to the fixed discovery index.")
+    elif url not in (SOURCE_INDEX_URL, ARCHIVE_URL):
+        raise ValueError("Unauthenticated fetching is restricted to the two fixed public indexes.")
     encoded = None if data is None else json.dumps(data, ensure_ascii=True).encode("utf-8")
     if encoded is not None:
         headers["Content-Type"] = "application/json"
@@ -299,22 +302,43 @@ def request_json(url, *, token=None, method="GET", data=None, limit=1024 * 1024)
     return _json_loads(raw.decode("utf-8")) if raw else None
 
 
+def _known_sources(archive, *, source_only=False):
+    versions = ("1.0.0",) if source_only else ("1.0", "1.0.0")
+    if not isinstance(archive, dict) or archive.get("schema_version") not in versions:
+        raise ValueError("Unsupported source index.")
+    sources = archive.get("sources")
+    if not isinstance(sources, list) or len(sources) > MAX_ARCHIVE_SOURCES:
+        raise ValueError("Invalid source list.")
+    if source_only:
+        edition = archive.get("edition")
+        count = archive.get("source_count")
+        if not isinstance(edition, str) or not edition.strip():
+            raise ValueError("Missing source-index edition.")
+        if type(count) is not int or count != len(sources):
+            raise ValueError("Source-index count does not match its complete source list.")
+    known, source_ids = set(), set()
+    for source in sources:
+        if not isinstance(source, dict) or not public_source_url(source.get("url")):
+            raise ValueError("Invalid source URL.")
+        if source_only:
+            ident = source.get("id")
+            if not isinstance(ident, str) or not ident.strip() or ident in source_ids:
+                raise ValueError("Invalid or duplicate source ID.")
+            source_ids.add(ident)
+        known.add(normalize_source_url(source["url"]))
+    return known
+
+
 def fetch_known_sources():
-    try:
-        archive = request_json(ARCHIVE_URL, limit=MAX_ARCHIVE_BYTES)
-        if not isinstance(archive, dict) or archive.get("schema_version") not in {"1.0", "1.0.0"}:
-            raise ValueError("Unsupported discovery index.")
-        sources = archive.get("sources")
-        if not isinstance(sources, list) or len(sources) > 5000:
-            raise ValueError("Invalid discovery source list.")
-        known = set()
-        for source in sources:
-            if not isinstance(source, dict) or not public_source_url(source.get("url")):
-                raise ValueError("Invalid discovery source URL.")
-            known.add(normalize_source_url(source["url"]))
-        return known, "available"
-    except (ValueError, TypeError, UnicodeError, OSError, HTTPError, URLError):
-        return set(), "unavailable"
+    # The compact endpoint is independent of record text and archive growth.
+    # Try the legacy endpoint at most once, under the same strict response cap.
+    for url, source_only in ((SOURCE_INDEX_URL, True), (ARCHIVE_URL, False)):
+        try:
+            archive = request_json(url, limit=MAX_ARCHIVE_BYTES)
+            return _known_sources(archive, source_only=source_only), "available"
+        except (ValueError, TypeError, UnicodeError, OSError, HTTPError, URLError):
+            continue
+    return set(), "unavailable"
 
 
 def _read_json_file(path, limit):
@@ -413,7 +437,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--body-file", type=Path, help="Validate a local issue body without GitHub writes")
     mode.add_argument("--github-event", action="store_true", help="Triage the bounded workflow event")
-    parser.add_argument("--archive", action="store_true", help="Check the one fixed public discovery index")
+    parser.add_argument("--archive", action="store_true", help="Check the fixed source index, with a bounded legacy discovery-index fallback")
     args = parser.parse_args()
     try:
         if args.github_event:

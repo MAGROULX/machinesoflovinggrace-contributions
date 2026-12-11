@@ -8,6 +8,8 @@ Use a primary paper, official document, original essay, recording or post where 
 
 Check the [discovery index](https://machinesoflovinggrace.ca/data/discovery-index.json) and existing issues first. Explain what changed or what the archive is missing in `why_new`. A new URL for the same claim is not automatically a new claim. The index describes the published archive; fetching it today does not mean its sources were checked today.
 
+For a URL-only comparison, the smaller [source index](https://machinesoflovinggrace.ca/data/source-index.json) lists every published source ID and URL. It does not replace the discovery index's record summaries or the full bilingual research records. The automatic checker prefers this source index and uses the legacy discovery index as a bounded fallback; neither source dates nor record hashes are changed by this separation.
+
 ## Required JSON fields
 
 All submissions use [submission.schema.json](submission.schema.json), version `1.0`. Unknown fields are rejected, including inside nested objects.

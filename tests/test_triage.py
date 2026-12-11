@@ -407,6 +407,56 @@ class DuplicateAndReceiptTests(unittest.TestCase):
 
 
 class NetworkBoundaryTests(unittest.TestCase):
+    def source_index(self, sources=None):
+        if sources is None:
+            sources = [{"id": "published-source", "url": submission()["sources"][0]["url"]}]
+        return {"schema_version": "1.0.0", "edition": "2026-12-11.1",
+                "source_count": len(sources), "sources": sources}
+
+    def assert_index_requests(self, request):
+        self.assertEqual(request.call_args_list, [
+            mock.call(triage.SOURCE_INDEX_URL, limit=triage.MAX_ARCHIVE_BYTES),
+            mock.call(triage.ARCHIVE_URL, limit=triage.MAX_ARCHIVE_BYTES),
+        ])
+
+    def test_source_index_is_preferred_and_all_urls_are_normalized(self):
+        url = submission()["sources"][0]["url"]
+        sources = [
+            {"id": "first-source", "url": url},
+            {"id": "same-url-another-id", "url": url + "?utm_source=newsletter#context"},
+            {"id": "distinct-source", "url": "https://metr.org/research/?paper=2"},
+        ]
+        with mock.patch.object(triage, "request_json", return_value=self.source_index(sources)) as request:
+            self.assertEqual(triage.fetch_known_sources(), ({
+                triage.normalize_source_url(url), "https://metr.org/research?paper=2",
+            }, "available"))
+            request.assert_called_once_with(triage.SOURCE_INDEX_URL, limit=triage.MAX_ARCHIVE_BYTES)
+
+    def test_invalid_or_missing_source_index_falls_back_to_legacy(self):
+        valid = self.source_index()
+        cases = (
+            HTTPError(triage.SOURCE_INDEX_URL, 404, "Not Found", {}, None),
+            URLError("offline"), ValueError("oversized"), UnicodeError("invalid UTF-8"),
+            None, [], dict(valid, schema_version="1.0"),
+            dict(valid, edition=""), dict(valid, edition=None),
+            dict(valid, source_count=None), dict(valid, source_count=True),
+            dict(valid, source_count=0), dict(valid, source_count=2),
+            dict(valid, sources={}),
+            self.source_index([{"url": valid["sources"][0]["url"]}]),
+            self.source_index([{"id": " ", "url": valid["sources"][0]["url"]}]),
+            self.source_index([{"id": 17, "url": valid["sources"][0]["url"]}]),
+            self.source_index(valid["sources"] * 2),
+            self.source_index([{"id": "private", "url": "https://127.0.0.1/"}]),
+            self.source_index([{"id": "invalid-url", "url": 17}]),
+        )
+        legacy = {"schema_version": "1.0", "sources": [{"url": "https://metr.org/research/"}]}
+        for result in cases:
+            with self.subTest(result=result), mock.patch.object(
+                triage, "request_json", side_effect=[result, legacy]
+            ) as request:
+                self.assertEqual(triage.fetch_known_sources(), ({"https://metr.org/research"}, "available"))
+                self.assert_index_requests(request)
+
     def test_unavailable_or_malformed_archive_never_reports_available(self):
         cases = (
             URLError("offline"), ValueError("oversized"),
@@ -419,7 +469,7 @@ class NetworkBoundaryTests(unittest.TestCase):
             options = {"side_effect": result} if isinstance(result, Exception) else {"return_value": result}
             with self.subTest(result=result), mock.patch.object(triage, "request_json", **options) as request:
                 self.assertEqual(triage.fetch_known_sources(), (set(), "unavailable"))
-                request.assert_called_once_with(triage.ARCHIVE_URL, limit=triage.MAX_ARCHIVE_BYTES)
+                self.assert_index_requests(request)
 
     def test_supported_archive_versions_are_accepted_without_source_fetches(self):
         url = submission()["sources"][0]["url"]
@@ -428,11 +478,35 @@ class NetworkBoundaryTests(unittest.TestCase):
                 "schema_version": version, "sources": [{"url": url}],
             }) as request:
                 self.assertEqual(triage.fetch_known_sources(), ({triage.normalize_source_url(url)}, "available"))
-                request.assert_called_once_with(triage.ARCHIVE_URL, limit=triage.MAX_ARCHIVE_BYTES)
+                self.assert_index_requests(request)
+
+    def test_source_count_limit_applies_to_both_indexes_without_truncation(self):
+        url = submission()["sources"][0]["url"]
+        sources = [{"id": "source-" + str(i), "url": url} for i in range(triage.MAX_ARCHIVE_SOURCES + 1)]
+        for count in (triage.MAX_ARCHIVE_SOURCES, triage.MAX_ARCHIVE_SOURCES + 1):
+            selected = sources[:count]
+            for source_only in (False, True):
+                payload = self.source_index(selected)
+                with self.subTest(count=count, source_only=source_only):
+                    if count == triage.MAX_ARCHIVE_SOURCES:
+                        self.assertEqual(triage._known_sources(payload, source_only=source_only),
+                                         {triage.normalize_source_url(url)})
+                    else:
+                        with self.assertRaises(ValueError):
+                            triage._known_sources(payload, source_only=source_only)
+
+    def test_invalid_trailing_source_cannot_return_partial_success(self):
+        payload = self.source_index()
+        payload["sources"].append({"id": "bad-source", "url": "http://metr.org/research/"})
+        payload["source_count"] = 2
+        with mock.patch.object(triage, "request_json", return_value=payload) as request:
+            self.assertEqual(triage.fetch_known_sources(), (set(), "unavailable"))
+            self.assert_index_requests(request)
 
     def test_authentication_cannot_be_sent_to_other_hosts_or_repositories(self):
         for url in (
             "https://attacker.invalid/collect",
+            triage.SOURCE_INDEX_URL,
             triage.ARCHIVE_URL,
             "https://api.github.com/repos/another/repository/issues/7",
             "https://api.github.com/repos/" + triage.REPOSITORY + "-fake/issues/7",
@@ -442,11 +516,17 @@ class NetworkBoundaryTests(unittest.TestCase):
                     triage.request_json(url, token="test-only-token")
                 opener.assert_not_called()
 
-    def test_unauthenticated_fetch_is_only_the_fixed_archive(self):
-        with mock.patch.object(triage, "build_opener") as opener:
-            with self.assertRaises(ValueError):
-                triage.request_json(submission()["sources"][0]["url"])
-            opener.assert_not_called()
+    def test_unauthenticated_fetch_is_only_the_two_fixed_indexes(self):
+        for url in (
+            submission()["sources"][0]["url"],
+            triage.SOURCE_INDEX_URL + "?url=https://attacker.invalid/",
+            triage.ARCHIVE_URL + "/extra",
+            "https://machinesoflovinggrace.ca/data/sources.json",
+        ):
+            with self.subTest(url=url), mock.patch.object(triage, "build_opener") as opener:
+                with self.assertRaises(ValueError):
+                    triage.request_json(url)
+                opener.assert_not_called()
 
     def test_redirect_handler_refuses_second_destination(self):
         request = Request("https://api.github.com/repos/" + triage.REPOSITORY + "/issues/7")
@@ -465,6 +545,28 @@ class NetworkBoundaryTests(unittest.TestCase):
         self.assertEqual(opener.open.call_args.kwargs["timeout"], 10)
         response.__enter__.return_value.read.assert_called_once_with(17)
         self.assertIsNone(opener.open.call_args.args[0].get_header("Authorization"))
+
+    def test_each_fixed_index_accepts_the_byte_limit_and_rejects_one_extra_byte(self):
+        payload = self.source_index()
+        raw = json.dumps(payload).encode("utf-8")
+        bounded = raw + b" " * (triage.MAX_ARCHIVE_BYTES - len(raw))
+        for url in (triage.SOURCE_INDEX_URL, triage.ARCHIVE_URL):
+            for over_limit in (False, True):
+                response = mock.MagicMock()
+                response.__enter__.return_value.read.return_value = bounded + (b" " if over_limit else b"")
+                opener = mock.Mock()
+                opener.open.return_value = response
+                with self.subTest(url=url, over_limit=over_limit), mock.patch.object(
+                    triage, "build_opener", return_value=opener
+                ):
+                    if over_limit:
+                        with self.assertRaises(ValueError):
+                            triage.request_json(url, limit=triage.MAX_ARCHIVE_BYTES)
+                    else:
+                        self.assertEqual(triage.request_json(url, limit=triage.MAX_ARCHIVE_BYTES), payload)
+                response.__enter__.return_value.read.assert_called_once_with(triage.MAX_ARCHIVE_BYTES + 1)
+                self.assertEqual(opener.open.call_args.kwargs["timeout"], 10)
+                self.assertIsNone(opener.open.call_args.args[0].get_header("Authorization"))
 
 
 class WorkflowSafetyTests(unittest.TestCase):
@@ -536,6 +638,46 @@ class WorkflowSafetyTests(unittest.TestCase):
             triage.triage_github()
         self.assertEqual(request.call_count, 4)
         self.assertTrue(all(call.kwargs["method"] == "GET" for call in request.call_args_list))
+
+    def test_unavailable_indexes_preserve_existing_possible_duplicate_label(self):
+        issue = self.issue()
+        issue["labels"].append({"name": "possible-duplicate"})
+        own = {"id": 21, "body": triage.RECEIPT_MARKER + " old receipt",
+               "user": {"login": triage.BOT_LOGIN, "type": "Bot"}}
+        prefix = "https://api.github.com/repos/" + triage.REPOSITORY
+        public_reads, writes = [], []
+
+        def request(url, *, token=None, method="GET", data=None, limit=None):
+            if url in (triage.SOURCE_INDEX_URL, triage.ARCHIVE_URL):
+                public_reads.append(url)
+                self.assertIsNone(token)
+                self.assertEqual(limit, triage.MAX_ARCHIVE_BYTES)
+                raise URLError("offline")
+            self.assertEqual(token, "test-only-token")
+            self.assertTrue(url.startswith(prefix + "/"))
+            path = url[len(prefix):]
+            if method != "GET":
+                writes.append((path, method, data))
+                self.assertEqual((path, method), ("/issues/comments/21", "PATCH"))
+                own["body"] = data["body"]
+                return own
+            if path == "/issues/7":
+                return issue
+            if path in ("/labels/format-valid", "/labels/possible-duplicate"):
+                return {"name": path.rsplit("/", 1)[-1]}
+            if path == "/issues/7/comments?per_page=100&page=1":
+                return [own]
+            self.fail("Unexpected API path: " + path)
+
+        with self.environment(), mock.patch.object(triage, "_read_json_file", return_value=self.event()), mock.patch.object(
+            triage, "request_json", side_effect=request
+        ):
+            triage.triage_github(check_archive=True)
+        self.assertEqual(public_reads, [triage.SOURCE_INDEX_URL, triage.ARCHIVE_URL])
+        self.assertEqual(len(writes), 1)
+        self.assertIn("**unavailable**", own["body"])
+        self.assertIn("existing possible-duplicate label remains unresolved", own["body"])
+        self.assertNotIn("No matching source URL", own["body"])
 
     def test_live_issue_is_used_and_own_receipt_updates_idempotently(self):
         issue = self.issue()
