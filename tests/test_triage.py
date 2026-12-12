@@ -63,6 +63,36 @@ class SubmissionValidationTests(unittest.TestCase):
     def assert_invalid(self, payload):
         self.assertTrue(triage.validate_payload(payload), "Expected a validation error")
 
+    def test_target_check_is_bounded_and_distinguishes_missing_from_unavailable(self):
+        payload = dict(submission(), type="source_verification", target_record_id="example-record")
+        valid = {"schema_version": "1.0", "ids": ["example-record"]}
+        for response, expected in [(valid, "found"), (dict(valid, ids=["other"]), "missing"),
+                                   (dict(valid, ids=[]), "unavailable"), (dict(valid, ids=["other", ""]), "unavailable"),
+                                   (None, "unavailable")]:
+            with self.subTest(expected=expected), mock.patch.object(triage, "fetch_known_sources", return_value=(set(), "available")), mock.patch.object(
+                triage, "request_json", return_value=response
+            ) as request:
+                result = triage.inspect_with_archive(issue_body(payload), True)
+                request.assert_called_once_with(triage.RECORD_IDS_URL, limit=triage.MAX_ARCHIVE_BYTES)
+                self.assertEqual(result["target_status"], expected)
+                self.assertEqual(result["valid"], expected != "missing")
+                self.assertNotIn("example-record", triage.build_receipt(result))
+        with mock.patch.object(triage, "request_json") as request:
+            triage.inspect_with_archive(issue_body(payload), False)
+            triage.inspect_with_archive("missing payload", True)
+            request.assert_not_called()
+
+    def test_task_links_and_qualified_example(self):
+        catalog = json.loads((ROOT / "tasks.json").read_text())
+        for task in catalog["tasks"]:
+            self.assertIn(task["target_record_id"], task["record_url"])
+            self.assertIn(task["target_record_id"], task["draft_url"])
+            self.assertIn(task["id"], (ROOT / "TASKS.md").read_text())
+        payload = json.loads((ROOT / "examples/qualified-claim.json").read_text())
+        self.assertEqual(triage.validate_payload(payload), [])
+        self.assertEqual(payload["type"], "claim")
+        self.assertNotIn("estimate", payload)
+
     def test_complete_claim_is_valid(self):
         self.assertEqual(triage.validate_payload(submission()), [])
 
@@ -516,7 +546,7 @@ class NetworkBoundaryTests(unittest.TestCase):
                     triage.request_json(url, token="test-only-token")
                 opener.assert_not_called()
 
-    def test_unauthenticated_fetch_is_only_the_two_fixed_indexes(self):
+    def test_unauthenticated_fetch_is_only_fixed_indexes(self):
         for url in (
             submission()["sources"][0]["url"],
             triage.SOURCE_INDEX_URL + "?url=https://attacker.invalid/",

@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "tasks": [
+    {
+      "id": "davos-audio",
+      "status": "open",
+      "target_record_id": "2026-01-20-davos-amodei-hassabis",
+      "title_en": "Check the Davos transcript",
+      "title_fr": "Vérifier la transcription de Davos",
+      "request_en": "Compare the automatic transcript with the official recording. Give timestamps and identify who spoke about time and cooperation as conditions for improving AI safety.",
+      "request_fr": "Comparez la transcription automatique à l’enregistrement officiel. Indiquez les horodatages et précisez qui évoque le temps et la coopération comme conditions d’amélioration de la sécurité de l’IA.",
+      "type": "source_verification",
+      "source_url": "https://www.weforum.org/podcasts/radio-davos/ai-agi-dario-amodei-demis-hassabis",
+      "record_url": "https://machinesoflovinggrace.ca/register/2026-01-20-davos-amodei-hassabis/",
+      "record_url_fr": "https://machinesoflovinggrace.ca/fr/registre/2026-01-20-davos-amodei-hassabis/",
+      "record_json": "https://machinesoflovinggrace.ca/data/records/2026-01-20-davos-amodei-hassabis.json",
+      "draft_url": "https://machinesoflovinggrace.ca/contribute/?record=2026-01-20-davos-amodei-hassabis&type=source_verification#proposal"
+    },
+    {
+      "id": "from-inside-release",
+      "status": "open",
+      "target_record_id": "late-2026-frominside-selected",
+      "title_en": "Verify the From Inside release date",
+      "title_fr": "Dater la diffusion de From Inside",
+      "request_en": "Find a primary publisher source for the September 29 release. We have a mirror of the announcement. Distinguish the original release from recording dates and later uploads.",
+      "request_fr": "Trouvez une source directe de l’éditeur pour la diffusion du 29 septembre. Nous avons une copie de l’annonce. Distinguez la diffusion initiale des dates d’enregistrement et des mises en ligne ultérieures.",
+      "type": "source_verification",
+      "source_url": "https://frominside.ai/",
+      "record_url": "https://machinesoflovinggrace.ca/register/late-2026-frominside-selected/",
+      "record_url_fr": "https://machinesoflovinggrace.ca/fr/registre/late-2026-frominside-selected/",
+      "record_json": "https://machinesoflovinggrace.ca/data/records/late-2026-frominside-selected.json",
+      "draft_url": "https://machinesoflovinggrace.ca/contribute/?record=late-2026-frominside-selected&type=source_verification#proposal"
+    },
+    {
+      "id": "russell-passage",
+      "status": "open",
+      "target_record_id": "2026-06-17-russell-column",
+      "title_en": "Locate Russell’s argument",
+      "title_fr": "Repérer le passage de Russell",
+      "request_en": "Locate Stuart Russell’s discussion of self-improvement and loss of control in his June column. Provide the section or paragraph and paraphrase any qualification missing from the record.",
+      "request_fr": "Repérez le passage sur l’autoamélioration et la perte de contrôle dans la chronique de juin de Stuart Russell. Indiquez la section ou le paragraphe et reformulez toute réserve absente de la fiche.",
+      "type": "source_verification",
+      "source_url": "https://www.theguardian.com/commentisfree/2026/jun/17/anthropic-ai-rsi-fable",
+      "record_url": "https://machinesoflovinggrace.ca/register/2026-06-17-russell-column/",
+      "record_url_fr": "https://machinesoflovinggrace.ca/fr/registre/2026-06-17-russell-column/",
+      "record_json": "https://machinesoflovinggrace.ca/data/records/2026-06-17-russell-column.json",
+      "draft_url": "https://machinesoflovinggrace.ca/contribute/?record=2026-06-17-russell-column&type=source_verification#proposal"
+    }
+  ],
+  "submission_guide": "https://machinesoflovinggrace.ca/.well-known/agent-contributions.json",
+  "queue_url": "https://github.com/MAGROULX/machinesoflovinggrace-contributions/issues",
+  "requires_editorial_review": true
+}

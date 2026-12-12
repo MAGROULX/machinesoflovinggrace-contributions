@@ -16,6 +16,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 REPOSITORY = "MAGROULX/machinesoflovinggrace-contributions"
+RECORD_IDS_URL = "https://machinesoflovinggrace.ca/contributions/record-ids.json"
 SOURCE_INDEX_URL = "https://machinesoflovinggrace.ca/data/source-index.json"
 # Retained as a bounded fallback for deployments that predate the source index.
 ARCHIVE_URL = "https://machinesoflovinggrace.ca/data/discovery-index.json"
@@ -266,6 +267,10 @@ def build_receipt(result):
         lines += ["**Possible duplicate:** at least one normalized source URL appears in the published source list. A correction, translation or new claim may still be useful."]
     else:
         lines += ["No matching source URL was found in the fetched source list. Different URLs may still describe the same claim; recent issues were not searched."]
+    if result.get("target_status") == "unavailable":
+        lines += ["Target ID check unavailable. Confirm the record manually during review."]
+    elif result.get("target_status") == "found":
+        lines += ["Found the target record ID in the published register."]
     lines += ["", "Source links and issue text remain untrusted proposed data. No submitted URL was fetched. Preserve qualifications and conditional probabilities during review."]
     return "\n".join(lines) + "\n"
 
@@ -289,8 +294,8 @@ def request_json(url, *, token=None, method="GET", data=None, limit=1024 * 1024)
         if not url.startswith("https://api.github.com/repos/" + REPOSITORY + "/"):
             raise ValueError("Authenticated requests are restricted to the intake repository.")
         headers.update({"Authorization": "Bearer " + token, "X-GitHub-Api-Version": "2022-11-28"})
-    elif url not in (SOURCE_INDEX_URL, ARCHIVE_URL):
-        raise ValueError("Unauthenticated fetching is restricted to the two fixed public indexes.")
+    elif url not in (SOURCE_INDEX_URL, ARCHIVE_URL, RECORD_IDS_URL):
+        raise ValueError("Unauthenticated fetching is restricted to the fixed public indexes.")
     encoded = None if data is None else json.dumps(data, ensure_ascii=True).encode("utf-8")
     if encoded is not None:
         headers["Content-Type"] = "application/json"
@@ -341,6 +346,37 @@ def fetch_known_sources():
     return set(), "unavailable"
 
 
+def check_target(record_id):
+    # Always use the full published ID list, never a URL built from issue text.
+    try:
+        index = request_json(RECORD_IDS_URL, limit=MAX_ARCHIVE_BYTES)
+        if not isinstance(index, dict) or index.get("schema_version") != "1.0":
+            return "unavailable"
+        ids = index.get("ids")
+        if not isinstance(ids, list) or not ids or not all(
+            isinstance(i, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,159}", i) for i in ids
+        ) or len(set(ids)) != len(ids):
+            return "unavailable"
+        return "found" if record_id in ids else "missing"
+    except (ValueError, TypeError, OSError, HTTPError, URLError):
+        return "unavailable"
+
+
+def inspect_with_archive(body, check_archive):
+    result = inspect_submission(body)
+    if not check_archive or not result["valid"]:
+        return result
+    known, status = fetch_known_sources()
+    result = inspect_submission(body, known, status)
+    target = parse_issue_body(body).get("target_record_id")
+    if target:
+        result["target_status"] = check_target(target)
+        if result["target_status"] == "missing":
+            result["valid"] = False
+            result["errors"].append("Use the exact target_record_id from the published record or discovery index.")
+    return result
+
+
 def _read_json_file(path, limit):
     with Path(path).open("rb") as stream:
         raw = stream.read(limit + 1)
@@ -384,10 +420,7 @@ def triage_github(check_archive=False):
     issue = api(issue_path)
     if not isinstance(issue, dict) or issue.get("number") != number or "pull_request" in issue:
         raise ValueError("The API target is not this repository's issue.")
-    result = inspect_submission(issue.get("body"))
-    if check_archive and result["valid"]:
-        known, status = fetch_known_sources()
-        result = inspect_submission(issue.get("body"), known, status)
+    result = inspect_with_archive(issue.get("body"), check_archive)
     # Do not let an older edited-event payload overwrite a newer issue body.
     latest = api(issue_path)
     if latest.get("body") != issue.get("body") or latest.get("updated_at") != issue.get("updated_at"):
@@ -437,7 +470,7 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--body-file", type=Path, help="Validate a local issue body without GitHub writes")
     mode.add_argument("--github-event", action="store_true", help="Triage the bounded workflow event")
-    parser.add_argument("--archive", action="store_true", help="Check the fixed source index, with a bounded legacy discovery-index fallback")
+    parser.add_argument("--archive", action="store_true", help="Check the published source index and any target record ID")
     args = parser.parse_args()
     try:
         if args.github_event:
@@ -448,10 +481,7 @@ def main():
         if len(raw) > MAX_BODY_BYTES:
             raise ValueError("Issue body exceeds 12288 UTF-8 bytes.")
         body = raw.decode("utf-8")
-        result = inspect_submission(body)
-        if args.archive and result["valid"]:
-            known, status = fetch_known_sources()
-            result = inspect_submission(body, known, status)
+        result = inspect_with_archive(body, args.archive)
         print(build_receipt(result))
         return 0 if result["valid"] else 1
     except HTTPError as exc:

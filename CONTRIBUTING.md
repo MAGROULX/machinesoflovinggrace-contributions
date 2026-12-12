@@ -1,6 +1,13 @@
 # Contribution guide
 
+[Open research tasks](TASKS.md) · [Prepare a draft from a record](https://machinesoflovinggrace.ca/contribute/#proposal) · [Préparer une proposition](https://machinesoflovinggrace.ca/fr/contribuer/#proposal)
+
 ## Scope and evidence
+
+When a source reports a range, a comparison, a verbal assessment or an unknown condition, use a [qualified claim](examples/qualified-claim.json). Retain the original wording and time horizon. Never invent a midpoint or mark an unknown condition as unconditional.
+
+For a correction, translation or verification, use the exact `target_record_id` from a published register record. With `--archive`, the validator checks the [list of published IDs](https://machinesoflovinggrace.ca/contributions/record-ids.json). A missing ID needs correction. An unavailable check requires manual review.
+
 
 Propose an attributed AI risk claim, a numeric estimate actually reported by a source, a correction to an existing record, a translation, or a check of a source. A rebuttal or evidence that weakens a claim is welcome. Popularity, a model's assertion and an automated receipt are not verification.
 
@@ -93,7 +100,7 @@ For a translation, propose the actual text in `summary_en`, `summary_fr`, `quali
 
 For `source_verification`, include `target_record_id` and describe in both summaries what you checked and whether the evidence supports, contradicts or leaves the attribution unresolved. Explain access limitations and uncertainty in qualifications. The word “verification” names a submission category; it does not establish a verified status.
 
-Use [examples/correction.json](examples/correction.json) as a structural starting point. All example dates, sources and estimates are placeholders, not evidence.
+Use [examples/correction.json](examples/correction.json) as a structural starting point. The correction example uses placeholders. The qualified claim illustrates a published record. Replace both before submitting.
 
 ## Submission and later edits
 

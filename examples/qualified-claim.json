@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "type": "claim",
+  "sources": [
+    {
+      "url": "https://blog.aifutures.org/p/analyzing-sb-27-keeping-human-control",
+      "date": "2026-12-09",
+      "date_precision": "day",
+      "title": "AI Futures Project analysis of SB 27 and human control"
+    }
+  ],
+  "people": [
+    "AI Futures Project author team"
+  ],
+  "summary_en": "The AI Futures Project author team estimates a 67–90% chance of existential catastrophe if AI development proceeds without pacing.",
+  "summary_fr": "L’équipe du projet AI Futures estime que la probabilité d’une catastrophe existentielle atteint 67 à 90 % si le développement de l’IA se poursuit sans limitation de son rythme.",
+  "why_new": "Example only. The archive already includes this source and estimate. Replace this example with new evidence before submitting.",
+  "qualifications": {
+    "en": "This is a conditional team estimate with no single point value. April 2027 refers to intervention timing. The team gives no catastrophe deadline.",
+    "fr": "L’équipe donne une fourchette conditionnelle. Avril 2027 concerne la date d’intervention. L’équipe ne fixe pas d’échéance pour la catastrophe."
+  }
+}
