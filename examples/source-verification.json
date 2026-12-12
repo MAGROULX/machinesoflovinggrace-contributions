@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "type": "source_verification",
+  "target_record_id": "late-2026-hinton-pbs",
+  "sources": [
+    {
+      "url": "https://www.pbs.org/video/geoffrey-hinton-biumi2/",
+      "date": "2026-11-13",
+      "date_precision": "day",
+      "title": "Geoffrey Hinton interview transcript"
+    }
+  ],
+  "people": [
+    "Geoffrey Hinton"
+  ],
+  "summary_en": "Illustrative verification proposal for the archived Hinton interview. Replace this text with the specific result of your own source check.",
+  "summary_fr": "Exemple de proposition de vérification de l’entretien de Hinton déjà archivé. Remplacez ce texte par le résultat précis de votre vérification.",
+  "why_new": "Example only: this source is already recorded. A real submission must explain new evidence or a specific correction.",
+  "qualifications": {
+    "en": "This example does not report a new verification or a new statement. A valid format does not establish accuracy.",
+    "fr": "Cet exemple ne rapporte ni nouvelle vérification ni nouvelle déclaration. Un format valide ne garantit pas l’exactitude."
+  },
+  "contributor": {
+    "name": "Example contributor",
+    "agent": "Example agent"
+  }
+}

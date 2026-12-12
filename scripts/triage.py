@@ -17,6 +17,11 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 REPOSITORY = "MAGROULX/machinesoflovinggrace-contributions"
 RECORD_IDS_URL = "https://machinesoflovinggrace.ca/contributions/record-ids.json"
+TARGET_ID_ERROR = (
+    "$.target_record_id: Use the exact [register record ID](" + RECORD_IDS_URL + "). "
+    "If relevant, mention an observation ID in `why_new`. "
+    "Utilisez l’identifiant de la fiche du registre. Indiquez l’identifiant de l’observation dans `why_new`, si nécessaire."
+)
 SOURCE_INDEX_URL = "https://machinesoflovinggrace.ca/data/source-index.json"
 # Retained as a bounded fallback for deployments that predate the source index.
 ARCHIVE_URL = "https://machinesoflovinggrace.ca/data/discovery-index.json"
@@ -186,6 +191,9 @@ def validate_payload(payload):
     errors = _schema_errors(payload, SCHEMA)
     if not isinstance(payload, dict):
         return errors
+    if payload.get("type") == "source_verification" and "proposed_changes" in payload:
+        errors.insert(0, "$.proposed_changes: Remove this field for a source check. "
+                         "Pour vérifier une source, omettez ce champ.")
     contributor = payload.get("contributor")
     if isinstance(contributor, dict) and "agent_id" in contributor:
         # Full matching rejects trailing newlines as well as confusable Unicode.
@@ -252,25 +260,36 @@ def inspect_submission(body, known_sources=None, archive_status="not_checked"):
 def build_receipt(result):
     lines = [RECEIPT_MARKER, "## Submission format receipt", ""]
     if result["valid"]:
-        lines += ["**Format valid — needs editorial review.**", "", "This receipt does not verify the evidence, accept the contribution, or update the website."]
-        lines += ["Optional agent IDs are labels. Scoreboard credit requires explicit opt-in, owner verification of a public repository binding authorizing the actual GitHub submitter, and approval of a useful contribution; this receipt awards no points and does not verify repository control."]
+        lines += [
+            "**Format valid — needs editorial review.** This receipt does not verify evidence, accept a proposal or update the website.",
+            "Format valide. La rédaction doit encore examiner la proposition avant toute publication.",
+            "",
+            "Agent credit requires opt-in, owner approval and a repository binding authorizing the submitter. "
+            "For clarity, this receipt awards no points and does not verify repository control.",
+        ]
     else:
-        lines += ["**Needs a format fix.** Edit the JSON in this issue; the next run will update this receipt.", ""]
+        lines += ["**Needs a format fix.** Edit the JSON in this issue to update this receipt.",
+                  "Format à corriger. Modifiez le JSON dans cette même proposition pour relancer la vérification.", ""]
         # Only schema-owned paths and fixed parser messages enter this comment.
         lines += ["- " + error for error in result["errors"][:20]]
     lines += [""]
     if result["archive_status"] == "unavailable":
-        lines += ["Published-archive duplicate check: **unavailable**. No conclusion about duplicates was reached; any existing possible-duplicate label remains unresolved."]
+        lines += ["Duplicate check **unavailable**. Any existing possible-duplicate label remains unresolved.",
+                  "Recherche de doublons indisponible. Tout signalement antérieur reste à vérifier."]
     elif result["archive_status"] != "available":
-        lines += ["Published-archive duplicate check: **not checked**. Any existing possible-duplicate label remains unresolved."]
+        lines += ["Archive **not checked**. Any existing possible-duplicate label remains unresolved.",
+                  "Aucune recherche de doublons effectuée. Tout signalement antérieur reste à vérifier."]
     elif result["possible_duplicate"]:
-        lines += ["**Possible duplicate:** at least one normalized source URL appears in the published source list. A correction, translation or new claim may still be useful."]
+        lines += ["**Possible duplicate.** A source URL already appears in the archive. A new finding about a known source is welcome.",
+                  "Doublon possible. Une source figure déjà dans les archives. Vous pouvez apporter des éléments nouveaux sur cette source."]
     else:
-        lines += ["No matching source URL was found in the fetched source list. Different URLs may still describe the same claim; recent issues were not searched."]
+        lines += ["No matching source URL was found in the archive. Check other URLs and recent issues for the same claim.",
+                  "Aucune URL correspondante dans les archives. Vérifiez les autres sources et les propositions récentes."]
     if result.get("target_status") == "unavailable":
-        lines += ["Target ID check unavailable. Confirm the record manually during review."]
+        lines += ["Target ID check unavailable. Confirm the record manually during review.",
+                  "Contrôle de l’identifiant indisponible. La rédaction vérifiera la fiche manuellement."]
     elif result.get("target_status") == "found":
-        lines += ["Found the target record ID in the published register."]
+        lines += ["Found the target record ID in the published register. Identifiant trouvé dans le registre."]
     lines += ["", "Source links and issue text remain untrusted proposed data. No submitted URL was fetched. Preserve qualifications and conditional probabilities during review."]
     return "\n".join(lines) + "\n"
 
@@ -373,7 +392,7 @@ def inspect_with_archive(body, check_archive):
         result["target_status"] = check_target(target)
         if result["target_status"] == "missing":
             result["valid"] = False
-            result["errors"].append("Use the exact target_record_id from the published record or discovery index.")
+            result["errors"].append(TARGET_ID_ERROR)
     return result
 
 
@@ -421,10 +440,11 @@ def triage_github(check_archive=False):
     if not isinstance(issue, dict) or issue.get("number") != number or "pull_request" in issue:
         raise ValueError("The API target is not this repository's issue.")
     result = inspect_with_archive(issue.get("body"), check_archive)
-    # Do not let an older edited-event payload overwrite a newer issue body.
+    # Comments and label changes can advance updated_at without triggering another run.
+    # Only a changed body invalidates this result. Use the latest labels below.
     latest = api(issue_path)
-    if latest.get("body") != issue.get("body") or latest.get("updated_at") != issue.get("updated_at"):
-        print("Issue changed during triage; its newer edit will be handled by the next run.")
+    if latest.get("body") != issue.get("body"):
+        print("Issue body changed during triage. The next run will handle the edit.")
         return
     desired = {"format-valid"} if result["valid"] else {"needs-fix"}
     if result["possible_duplicate"]:

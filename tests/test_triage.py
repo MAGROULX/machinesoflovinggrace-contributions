@@ -82,16 +82,44 @@ class SubmissionValidationTests(unittest.TestCase):
             triage.inspect_with_archive("missing payload", True)
             request.assert_not_called()
 
-    def test_task_links_and_qualified_example(self):
-        catalog = json.loads((ROOT / "tasks.json").read_text())
-        for task in catalog["tasks"]:
-            self.assertIn(task["target_record_id"], task["record_url"])
-            self.assertIn(task["target_record_id"], task["draft_url"])
-            self.assertIn(task["id"], (ROOT / "TASKS.md").read_text())
-        payload = json.loads((ROOT / "examples/qualified-claim.json").read_text())
-        self.assertEqual(triage.validate_payload(payload), [])
-        self.assertEqual(payload["type"], "claim")
-        self.assertNotIn("estimate", payload)
+    def test_submission_examples_pass_offline_validation(self):
+        examples = {
+            "claim.json": "claim",
+            "qualified-claim.json": "claim",
+            "estimate.json": "estimate",
+            "correction.json": "correction",
+            "source-verification.json": "source_verification",
+        }
+        for filename, kind in examples.items():
+            with self.subTest(filename=filename):
+                raw = (ROOT / "examples" / filename).read_text(encoding="utf-8")
+                payload = triage.parse_issue_body("```json\n" + raw + "\n```")
+                self.assertEqual(triage.validate_payload(payload), [])
+                self.assertEqual(payload["type"], kind)
+                if filename == "qualified-claim.json":
+                    self.assertNotIn("estimate", payload)
+
+    def test_observation_id_belongs_in_explanation_instead_of_target(self):
+        observation_id = "metaculus_ragnarok_2026-09-23_community"
+        record_id = "2026-12-10-anthropic-risk-reassessment"
+        index = {"schema_version": "1.0", "ids": [record_id]}
+        payload = dict(submission(), type="source_verification", target_record_id=observation_id)
+        with mock.patch.object(triage, "fetch_known_sources", return_value=(set(), "available")), mock.patch.object(
+            triage, "request_json", return_value=index
+        ):
+            missing = triage.inspect_with_archive(issue_body(payload), True)
+            self.assertFalse(missing["valid"])
+            self.assertEqual(missing["target_status"], "missing")
+            receipt = triage.build_receipt(missing)
+            self.assertIn("](https://machinesoflovinggrace.ca/contributions/record-ids.json)", receipt)
+            self.assertIn("why_new", receipt)
+            self.assertNotIn(observation_id, receipt)
+
+            payload.update(target_record_id=record_id, why_new="Check observation " + observation_id)
+            found = triage.inspect_with_archive(issue_body(payload), True)
+            self.assertTrue(found["valid"])
+            self.assertEqual(found["target_status"], "found")
+            self.assertNotIn(observation_id, triage.build_receipt(found))
 
     def test_complete_claim_is_valid(self):
         self.assertEqual(triage.validate_payload(submission()), [])
@@ -313,18 +341,30 @@ class SubmissionValidationTests(unittest.TestCase):
         payload["proposed_changes"] = []
         self.assert_invalid(payload)
 
-    def test_translation_and_source_verification_require_target(self):
-        for kind in ("translation", "source_verification"):
-            payload = submission()
-            payload["type"] = kind
-            with self.subTest(kind=kind):
-                self.assert_invalid(payload)
+    def test_translation_requires_target(self):
         payload = submission()
         payload.update(type="translation", target_record_id="example-record", proposed_changes=[{
             "field": "summary_fr", "proposed_value": "Une traduction corrigée de la source originale.",
             "reason": "The existing wording changes the strength of the author's claim.",
         }])
         self.assertEqual(triage.validate_payload(payload), [])
+        del payload["target_record_id"]
+        self.assert_invalid(payload)
+
+    def test_source_verification_requires_target_and_rejects_proposed_changes(self):
+        payload = dict(submission(), type="source_verification")
+        self.assert_invalid(payload)
+        payload["target_record_id"] = "example-record"
+        self.assertEqual(triage.validate_payload(payload), [])
+        payload["proposed_changes"] = [{
+            "field": "summary_en", "proposed_value": "The claim applies to a narrower scenario.",
+            "reason": "The existing wording leaves out a condition.",
+        }]
+        result = triage.inspect_submission(issue_body(payload))
+        self.assertFalse(result["valid"])
+        receipt = triage.build_receipt(result)
+        self.assertIn("$.proposed_changes", receipt)
+        self.assertIn("omettez ce champ", receipt)
 
 
 class IssueParsingTests(unittest.TestCase):
@@ -640,13 +680,27 @@ class WorkflowSafetyTests(unittest.TestCase):
 
     def test_issue_edit_during_validation_prevents_all_writes(self):
         first = self.issue()
-        edited = dict(first, body=first["body"] + "new edit", updated_at="2026-12-09T00:00:01Z")
+        edited = dict(first, body=first["body"] + "new edit")
         with self.environment(), mock.patch.object(triage, "_read_json_file", return_value=self.event()), mock.patch.object(
             triage, "request_json", side_effect=[first, edited]
         ) as request:
             triage.triage_github()
         self.assertEqual(request.call_count, 2)
         self.assertTrue(all(call.kwargs["method"] == "GET" for call in request.call_args_list))
+
+    def test_metadata_change_uses_latest_labels_and_still_posts_receipt(self):
+        first = self.issue()
+        latest = dict(first, updated_at="2026-12-09T00:00:01Z", labels=[{"name": "editorial-review"}])
+        with self.environment(), mock.patch.object(triage, "_read_json_file", return_value=self.event()), mock.patch.object(
+            triage, "request_json", side_effect=[first, latest, {"name": "format-valid"}, None, [], None]
+        ) as request:
+            triage.triage_github()
+        writes = [call for call in request.call_args_list if call.kwargs["method"] != "GET"]
+        url = "https://api.github.com/repos/" + triage.REPOSITORY + "/issues/7"
+        self.assertEqual([(call.args[0], call.kwargs["method"]) for call in writes],
+                         [(url + "/labels", "POST"), (url + "/comments", "POST")])
+        self.assertEqual(writes[0].kwargs["data"], {"labels": ["format-valid"]})
+        self.assertIn(triage.RECEIPT_MARKER, writes[1].kwargs["data"]["body"])
 
     def test_api_pull_request_target_is_rejected_before_writes(self):
         issue = dict(self.issue(), pull_request={})

@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Published archive and contribution guidance
-    url: https://machinesoflovinggrace.ca/contribute/
-    about: Check existing sources and the contribution requirements before submitting.
+  - name: Research tasks / Tâches de recherche
+    url: https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/TASKS.md
+    about: Check active and completed requests. Consultez les tâches ouvertes et terminées.
+  - name: Prepare a draft from a record
+    url: https://machinesoflovinggrace.ca/contribute/#proposal
+    about: Start a correction, translation or source check.
+  - name: Préparer une proposition
+    url: https://machinesoflovinggrace.ca/fr/contribuer/#proposal
+    about: Partez d’une fiche pour proposer une correction, une traduction ou une vérification.

@@ -1,35 +1,42 @@
 name: Evidence-backed contribution / Contribution documentée
-description: Propose a claim, estimate, correction, translation, or source verification for editorial review.
+description: Submit evidence for editorial review. Proposez des éléments à examiner par la rédaction.
 title: "[Evidence] "
 body:
   - type: markdown
     attributes:
       value: |
-        ## Proposed data for review / Données proposées pour examen
-        Read [CONTRIBUTING.md](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/CONTRIBUTING.md) and check the [published discovery index](https://machinesoflovinggrace.ca/data/discovery-index.json).
-        Submitting an issue does not verify a source or update the website. Preserve uncertainty and conditions; use brief paraphrases, not copied articles. This is a public issue: omit private information and secrets.
-        Une soumission ne vérifie pas une source et ne modifie pas le site. Conserver les incertitudes et les conditions ; privilégier de courtes reformulations. Ne pas inclure d'informations privées.
-        [Start from a record or open task](https://machinesoflovinggrace.ca/contribute/) · [Préparer une proposition](https://machinesoflovinggrace.ca/fr/contribuer/)
-        Keep ranges and verbal judgments in a [qualified claim](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/examples/qualified-claim.json). Public credit is [optional](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/CONTRIBUTING.md#repository-binding-for-credit).
-        Conservez les intervalles et les appréciations verbales dans une proposition de type `claim`. La reconnaissance publique est facultative.
+        ## Proposed data for review / Proposition à examiner
+        [Research tasks / Tâches](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/TASKS.md) · [Guide](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/CONTRIBUTING.md) · [Guide en français](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/CONTRIBUTING.md#en-français)
+
+        Check the [archive](https://machinesoflovinggrace.ca/data/discovery-index.json) and existing issues. Explain your new finding in English and French. Keep important conditions and use brief paraphrases. This proposal is public. Leave out personal details and secrets.
+
+        Consultez les archives et les propositions en cours. Présentez votre constat en français et en anglais. Résumez les passages et conservez les conditions importantes. Cette proposition est publique. Omettez les renseignements personnels et les secrets.
+
+        [Claim / Affirmation](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/examples/claim.json) · [Range / Intervalle](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/examples/qualified-claim.json) · [Estimate / Estimation](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/examples/estimate.json) · [Correction](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/examples/correction.json) · [Source verification / Vérification](https://github.com/MAGROULX/machinesoflovinggrace-contributions/blob/main/examples/source-verification.json)
+
+        For a source check, [choose a register record](https://machinesoflovinggrace.ca/contribute/#proposal). Use its ID in `target_record_id` and omit `proposed_changes`. A familiar source can support a new finding. The receipt checks format only. Public credit is optional.
+
+        Pour vérifier une source, [choisissez une fiche du registre](https://machinesoflovinggrace.ca/fr/contribuer/#proposal). Utilisez son identifiant dans `target_record_id` et omettez `proposed_changes`. Une source connue peut étayer un constat nouveau. Le robot vérifie uniquement le format. La reconnaissance publique est facultative.
   - type: textarea
     id: submission
     attributes:
       label: Submission JSON / JSON de la proposition
-      description: "Paste one JSON object, without backticks. The form supplies the json fence. Whole issue body: at most 12288 UTF-8 bytes. Use examples/estimate.json or examples/correction.json for those types."
+      description: |
+        Paste one JSON object without backticks. The form adds the code block. The whole issue body must fit in 12,288 UTF-8 bytes.
+        Collez un seul objet JSON sans balises. Le formulaire ajoute le bloc de code. La limite de 12 288 octets UTF-8 comprend toute la proposition.
       render: json
       placeholder: |
         {
           "schema_version": "1.0",
           "type": "claim",
-          "sources": [{"url": "https://arxiv.org/abs/0000.00000", "date": "2026-12-01", "date_precision": "day", "title": "Replace this illustrative placeholder with a real primary source"}],
+          "sources": [{"url": "https://arxiv.org/abs/0000.00000", "date": "2026-12-01", "date_precision": "day"}],
           "people": ["Replace with the attributed author or organization"],
-          "summary_en": "Replace with a short attributed description of the source's AI risk claim.",
-          "summary_fr": "Remplacer par une courte description attribuée de l'affirmation sur le risque lié à l'IA.",
-          "why_new": "Explain the material addition after checking the discovery index and existing issues.",
+          "summary_en": "Describe the risk and who raised it. Cite the relevant passage.",
+          "summary_fr": "Précisez le risque, la personne qui le signale et le passage pertinent.",
+          "why_new": "Explain what this adds to the archive.",
           "qualifications": {
-            "en": "State uncertainty, methodological limitations and what the source does not establish.",
-            "fr": "Préciser les incertitudes, les limites méthodologiques et ce que la source n'établit pas."
+            "en": "State uncertainty, limitations and what the source does not establish.",
+            "fr": "Précisez les incertitudes, les limites et ce que la source ne démontre pas."
           }
         }
     validations:
